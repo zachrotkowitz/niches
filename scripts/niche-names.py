@@ -29,14 +29,17 @@ MLD = os.path.join(ROOT, 'scripts/fonts/MonsieurLaDoulaise_400Regular.ttf')
 CAP_SCALE = 1.45
 
 NICHES = ['Cooking', 'Art', 'Photography', 'Gym', 'Gardening']
-# Each name is a row of pieces: (letters, font, size as a share of the name size, gap before it).
+# Each name is a row of pieces: (letters, font, size as a share of the name size, gap before it[, lift]).
+# Lift raises a piece above the baseline, as a share of the name size.
 # The gap is a share of the name size; negative tucks the piece into the one before so the strokes meet.
 # Tuned by eye with the founder (Nov 27 2026).
 SPECS = {
     # The C's tail runs into the first o.
     'Cooking': [('C', 'gv', CAP_SCALE, 0), ('ooking', 'hvm', 1, 0.04)],
-    # Herr's "rt" read as "Ari", so Art is all Great Vibes; the rt is a little larger so the A's exit flick meets the r.
-    'Art': [('A', 'gv', CAP_SCALE, 0), ('rt', 'gv', 1.15, 0.05)],
+    # Herr's "rt" read as "Ari", so Art is all Great Vibes. The A's exit stroke ends at (0.787, 0.19) of its
+    # size and the r's entry starts at (0.055, 0.19), so the rt is placed and lifted until the two points meet
+    # (founder, Dec 7 2026: "the end of the A should touch the beginning of the r").
+    'Art': [('A', 'gv', CAP_SCALE, 0), ('rt', 'gv', 1.3, 0.011, 0.028)],
     # The h starts at the P; a cleaner r from Monsieur La Doulaise.
     'Photography': [('P', 'gv', CAP_SCALE, 0), ('hotog', 'hvm', 1, -0.2), ('r', 'mld', 1.25, -0.06), ('aphy', 'hvm', 1, -0.06)],
 }
@@ -61,11 +64,11 @@ class Face:
             x += pos.x_advance
         return out, x
 
-def draw(face, shaped, scale, dx, pen_out, bounds):
+def draw(face, shaped, scale, dx, pen_out, bounds, dy=0):
     # Font units (y up) → ems of the rest's size (y down), shifted by dx.
     for name, gx, gy in shaped:
         s = scale / face.upm
-        t = (s, 0, 0, -s, dx + gx * s, -gy * s)
+        t = (s, 0, 0, -s, dx + gx * s, dy - gy * s)
         face.glyphs[name].draw(TransformPen(pen_out, t))
         face.glyphs[name].draw(TransformPen(bounds, t))
 
@@ -73,16 +76,18 @@ def build(faces, label, base):
     pieces = list(spec(base))
     if label != base:
         # "Cooking shop": the extra words continue in the last piece's font at the name size.
-        text, font, scale, gap = pieces[-1]
+        font = pieces[-1][1]
         pieces.append((label[len(base):], font, 1, 0))
     pen = SVGPathPen(None, ntos=lambda v: ('%.4f' % v).rstrip('0').rstrip('.'))
     bounds = BoundsPen(None)
     x = 0
-    for text, font, scale, gap in pieces:
+    for piece in pieces:
+        text, font, scale, gap = piece[:4]
+        lift = piece[4] if len(piece) > 4 else 0
         face = faces[font]
         x += gap
         shaped, adv = face.shape(text)
-        draw(face, shaped, scale, x, pen, bounds)
+        draw(face, shaped, scale, x, pen, bounds, -lift)
         x += adv / face.upm * scale
     x0, y0, x1, y1 = bounds.bounds
     return {'d': pen.getCommands(), 'x': round(x0, 4), 'y': round(y0, 4), 'w': round(x1 - x0, 4), 'h': round(y1 - y0, 4)}

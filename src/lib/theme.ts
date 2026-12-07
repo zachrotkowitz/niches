@@ -55,8 +55,8 @@ export const PALETTES: Palette[] = [
   // The new look (founder, Nov 26 2026; canvas page "New look"). Buttons are each niche's ink.
   // Cooking: a soft, faint sage #B9D0C3 fills the screen (founder, Dec 3 2026; was #8AB19B, then #699674); dark green header words because white faded on it, #4D7056 accents, near-black green buttons, white header words.
   { id: 'sage', name: 'Sage', accent: '#4D7056', field: '#E3EEE6', ink: '#1C2B20', inkSoft: '#1C2B20', flood: '#B9D0C3', onFlood: '#1C2B20', onFloodSoft: '#2B3F30', second: '#4D7056' },
-  // Art: tan fills the screen, caramel #B4894B for decoration (a deeper caramel for text), deep brown words and buttons.
-  { id: 'sand', name: 'Sand', accent: '#8A6431', field: '#F5EADB', ink: '#3A2810', inkSoft: '#54401F', flood: '#E7C89B', second: '#B4894B' },
+  // Art: a light beige #F2E1C8 fills the screen (founder, Dec 7 2026; was tan #E7C89B), caramel #B4894B for decoration (a deeper caramel for text), deep brown words and buttons.
+  { id: 'sand', name: 'Sand', accent: '#8A6431', field: '#F5EADB', ink: '#3A2810', inkSoft: '#54401F', flood: '#F2E1C8', second: '#B4894B' },
   // Photography: plain white so the photos carry the color; dark chocolate for everything else.
   { id: 'chocolate', name: 'Chocolate', accent: '#432006', field: '#F3ECE6', ink: '#432006', inkSoft: '#6E5039', flood: '#FFFFFF', second: '#432006' },
   { id: 'basil', name: 'Basil', accent: '#1E6B47', field: '#E4F0E8', ink: '#123F2A', inkSoft: '#2E5A43' },
