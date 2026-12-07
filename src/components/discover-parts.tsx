@@ -6,6 +6,7 @@ import { Platform, Pressable, StyleSheet, TextInput, View, useWindowDimensions, 
 import { Badges } from '@/components/creator';
 import { ChevronLeftIcon, SearchIcon } from '@/components/icons';
 import { NicheName, nicheNameWidth } from '@/components/niche-name';
+import { Scrim } from '@/components/scrim';
 import { Avatar } from '@/components/primitives';
 import { useSurface } from '@/components/surface';
 import { Text } from '@/components/text';
@@ -299,10 +300,10 @@ function mainNiche(posts: Post[]): NicheId {
 }
 
 /**
- * Creators to know, new look: a cream card with three of their most-saved
- * photos across the top, their picture, name, niche, their line in the serif,
- * and Follow in their niche's dark color. Outlined in that niche's color, since
- * Discover mixes niches.
+ * Creators to know, photo-first (founder picked option C, Dec 7 2026): their
+ * most-saved photo fills the card; their picture, name, username and line sit
+ * over it in white, with a white Follow button. Thin border in their main
+ * niche's color, since Discover mixes niches.
  */
 export function CreatorCard({ user }: { user: User }) {
   const router = useRouter();
@@ -310,49 +311,44 @@ export function CreatorCard({ user }: { user: User }) {
   const niches = useNiches();
   const posts = state.posts.filter((p) => p.authorId === user.id && inFeeds(state, p) && p.kind !== 'text');
   const niche = niches[mainNiche(posts)];
-  const photos = posts
-    .filter((p) => postPhoto(p))
-    .sort((a, b) => postStats(state, b).saves - postStats(state, a).saves)
-    .slice(0, 3)
-    .map((p) => postPhoto(p));
+  const best = posts.filter((p) => postPhoto(p)).sort((a, b) => postStats(state, b).saves - postStats(state, a).saves)[0];
+  const photo = best ? postPhoto(best) : undefined;
   const following = !!state.following[user.id];
   const line = user.membership?.tagline ?? user.bio;
   return (
     <View style={[styles.creator, { shadowColor: niche.ink, borderColor: niche.second }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`View ${user.displayName}’s profile`} onPress={() => router.push({ pathname: '/user/[id]', params: { id: user.id } })}>
-        {/* As many photos as they have (up to three) share the strip, so there are no empty slots. */}
-        <View style={[styles.creatorStrip, { backgroundColor: niche.field }]}>
-          {photos.map((src, i) => (
-            <View key={i} style={styles.creatorPhoto}>
-              <Image source={src} contentFit="cover" style={StyleSheet.absoluteFill} />
+      <View style={styles.creatorClip}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: niche.ink }]} />
+        {photo ? <Image source={photo} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+        <Scrim from={0.25} strength={0.75} id={`creator-${user.id}`} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`View ${user.displayName}’s profile`} onPress={() => router.push({ pathname: '/user/[id]', params: { id: user.id } })} style={StyleSheet.absoluteFill} />
+        <View style={styles.creatorWords} pointerEvents="box-none">
+          <View style={styles.creatorWho} pointerEvents="none">
+            <Avatar user={user} size={38} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={[styles.creatorName, styles.onPhoto]} numberOfLines={1}>{user.displayName}</Text>
+                <Badges user={user} size={14} />
+              </View>
+              <Text style={[styles.creatorMeta, styles.onPhoto]} numberOfLines={1}>{user.username} · {niche.label}</Text>
             </View>
-          ))}
-        </View>
-        <View style={styles.creatorBody}>
-          <View style={styles.creatorAvatar}>
-            <Avatar user={user} size={46} />
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={[styles.creatorName, { color: colors.text }]} numberOfLines={1}>{user.displayName}</Text>
-            <Badges user={user} size={14} />
-          </View>
-          <Text style={[styles.creatorMeta, { color: colors.textMuted }]} numberOfLines={1}>{user.username} · {niche.label}</Text>
-          {line ? <Text style={[styles.creatorLine, { color: colors.text }]} numberOfLines={2}>“{line}”</Text> : null}
+          {line ? <Text style={[styles.creatorLine, styles.onPhoto]} numberOfLines={2} pointerEvents="none">“{line}”</Text> : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: following }}
+            accessibilityLabel={following ? `Following ${user.username}` : `Follow ${user.username}`}
+            onPress={() => actions.toggleFollow(user.id)}
+            style={({ pressed }) => [styles.creatorFollow, following ? { borderWidth: 1.5, borderColor: '#FFFFFF' } : { backgroundColor: '#FFFFFF' }, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+            <Text style={[styles.creatorFollowText, { color: following ? '#FFFFFF' : niche.ink }]}>{following ? 'Following' : 'Follow'}</Text>
+          </Pressable>
         </View>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ selected: following }}
-        accessibilityLabel={following ? `Following ${user.username}` : `Follow ${user.username}`}
-        onPress={() => actions.toggleFollow(user.id)}
-        style={({ pressed }) => [styles.creatorFollow, following ? { borderWidth: 1.5, borderColor: niche.ink } : { backgroundColor: niche.ink }, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
-        <Text style={[styles.creatorFollowText, { color: following ? niche.ink : '#FFFFFF' }]}>{following ? 'Following' : 'Follow'}</Text>
-      </Pressable>
+      </View>
     </View>
   );
 }
 
-/** From the shops, new look: a cream card with the photo, a Digital / Ships tag, serif title, seller and price. */
+/** From the shops, photo-first (option C): the photo fills the card, the price in a white tag, title and seller over it in white. */
 export function ShopCard({ listing }: { listing: Listing }) {
   const router = useRouter();
   const { usersById } = useStore();
@@ -364,19 +360,17 @@ export function ShopCard({ listing }: { listing: Listing }) {
       accessibilityLabel={`${listing.title}, ${formatPrice(listing.priceCents)}, from ${usersById[listing.sellerId]?.username ?? 'a seller'}`}
       onPress={() => router.push({ pathname: '/shop/[id]', params: { id: listing.id } })}
       style={({ pressed }) => [styles.shopCard, { shadowColor: niche.ink, borderColor: niche.second }, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-      <View style={styles.shopClip}>
-        <View style={[styles.shopPhoto, { backgroundColor: listing.mediaColor }]}>
-          {photo ? <Image source={photo} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
-          <View style={styles.shopTag}>
-            <Text style={[styles.shopTagText, { color: niche.ink }]}>{listing.format === 'digital' ? 'Digital download' : 'Ships to you'}</Text>
-          </View>
+      <View style={[styles.shopClip, { backgroundColor: listing.mediaColor }]}>
+        {photo ? <Image source={photo} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+        <Scrim from={0.35} strength={0.78} id={`shop-${listing.id}`} />
+        <View style={styles.shopPrice}>
+          <Text style={[styles.shopPriceText, { color: niche.ink }]}>{formatPrice(listing.priceCents)}</Text>
         </View>
-        <View style={styles.shopText}>
-          <Text style={[styles.shopTitle, { color: niche.ink }]} numberOfLines={2}>{listing.title}</Text>
-          <View style={styles.shopFoot}>
-            <Text style={[styles.shopSeller, { color: colors.textMuted }]} numberOfLines={1}>{usersById[listing.sellerId]?.username}</Text>
-            <Text style={[styles.shopPrice, { color: niche.ink }]}>{formatPrice(listing.priceCents)}</Text>
-          </View>
+        <View style={styles.shopWords}>
+          <Text style={[styles.shopTitle, styles.onPhoto]} numberOfLines={2}>{listing.title}</Text>
+          <Text style={[styles.shopMeta, styles.onPhoto]} numberOfLines={1}>
+            {usersById[listing.sellerId]?.username} · {listing.format === 'digital' ? 'Digital download' : 'Ships to you'}
+          </Text>
         </View>
       </View>
     </Pressable>
@@ -391,26 +385,23 @@ const styles = StyleSheet.create({
   bandPhotos: { flexDirection: 'row', gap: 8, marginTop: 10 },
   bandPhoto: { flex: 1, height: 84, borderRadius: 12, overflow: 'hidden' },
   bandSoon: { fontSize: 13, fontWeight: '700', marginTop: 8 },
-  creator: { width: 232, borderRadius: 22, borderWidth: 2, backgroundColor: colors.card, overflow: 'visible', ...CARD_SHADOW, shadowOpacity: 0.14 },
-  creatorStrip: { flexDirection: 'row', gap: 2, height: 96, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' },
-  creatorPhoto: { flex: 1 },
-  creatorBody: { paddingHorizontal: 14, marginTop: -24 },
-  creatorAvatar: { alignSelf: 'flex-start', borderRadius: 26, borderWidth: 3, borderColor: colors.card, marginBottom: 6 },
+  onPhoto: { color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  creator: { width: 236, height: 300, borderRadius: 22, borderWidth: 2, backgroundColor: colors.card, ...CARD_SHADOW, shadowOpacity: 0.16 },
+  creatorClip: { flex: 1, borderRadius: 20, overflow: 'hidden' },
+  creatorWords: { position: 'absolute', left: 14, right: 14, bottom: 14, gap: 8 },
+  creatorWho: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   creatorName: { fontFamily: fonts.display, fontSize: 22, lineHeight: 24, flexShrink: 1 },
-  creatorMeta: { fontSize: 12, marginTop: 2 },
-  creatorLine: { fontFamily: fonts.displayItalic, fontSize: 16, lineHeight: 19, marginTop: 6 },
-  creatorFollow: { margin: 14, marginTop: 12, minHeight: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  creatorFollowText: { fontSize: 14, fontWeight: '600' },
-  shopCard: { width: 168, borderRadius: 20, borderWidth: 2, backgroundColor: colors.card, ...CARD_SHADOW, shadowOpacity: 0.14 },
-  shopClip: { borderRadius: 18, overflow: 'hidden' },
-  shopPhoto: { height: 150 },
-  shopTag: { position: 'absolute', left: 8, top: 8, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.94)' },
-  shopTagText: { fontSize: 11, fontWeight: '700' },
-  shopText: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 12 },
-  shopTitle: { fontFamily: fonts.display, fontSize: 18, lineHeight: 20 },
-  shopFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 6, marginTop: 6 },
-  shopSeller: { fontSize: 12, flexShrink: 1 },
-  shopPrice: { fontSize: 15, fontWeight: '700' },
+  creatorMeta: { fontSize: 12 },
+  creatorLine: { fontFamily: fonts.displayItalic, fontSize: 16, lineHeight: 19 },
+  creatorFollow: { minHeight: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  creatorFollowText: { fontSize: 14, fontWeight: '700' },
+  shopCard: { width: 176, height: 230, borderRadius: 20, borderWidth: 2, backgroundColor: colors.card, ...CARD_SHADOW, shadowOpacity: 0.16 },
+  shopClip: { flex: 1, borderRadius: 18, overflow: 'hidden' },
+  shopPrice: { position: 'absolute', left: 8, top: 8, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: '#FFFFFF' },
+  shopPriceText: { fontSize: 14, fontWeight: '800' },
+  shopWords: { position: 'absolute', left: 12, right: 12, bottom: 11, gap: 4 },
+  shopTitle: { fontFamily: fonts.display, fontSize: 19, lineHeight: 20 },
+  shopMeta: { fontSize: 12 },
   endCard: { marginHorizontal: 14, marginTop: 30, paddingVertical: 22, paddingHorizontal: 18, borderRadius: 24, backgroundColor: colors.card, gap: 4, alignItems: 'center', ...CARD_SHADOW, shadowOpacity: 0.12 },
   center: { textAlign: 'center' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 54, borderRadius: 27, paddingLeft: 18, paddingRight: 12, backgroundColor: '#FFFFFF' },

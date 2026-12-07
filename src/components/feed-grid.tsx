@@ -5,7 +5,8 @@ import { Text } from '@/components/text';
 import { BookmarkIcon, LockIcon } from '@/components/icons';
 import { useSwipeBlocked } from '@/components/niche-swipe';
 import { useSavePost } from '@/components/save';
-import { MediaPlaceholder } from '@/components/primitives';
+import { Avatar, MediaPlaceholder } from '@/components/primitives';
+import { Scrim } from '@/components/scrim';
 import { useSurface } from '@/components/surface';
 import { hasAccess, useNiches, useStore } from '@/lib/store';
 import { CARD_SHADOW, colors, fonts } from '@/lib/theme';
@@ -115,9 +116,12 @@ export function GridTile({ post, nicheBorder = false, interactive = true }: { po
 }
 
 /**
- * A grid tile on a cream card, like a small Home post: the photo across the top
- * with Save on it, then a serif title and the poster. On grids that mix niches
- * the card keeps a thin border in its niche's second color.
+ * Discover's photo-first card (founder picked option C, Dec 7 2026; canvas page
+ * "Discover · new look"): the photo fills the whole card, Save sits at its top
+ * right, and the serif title and the poster are written over the bottom in
+ * white on a soft dark fade. On grids that mix niches the card keeps a thin
+ * border in its niche's second color. Text posts stay a card in the niche's
+ * pale color with the words in its ink.
  */
 export function CardTile({ post, nicheBorder = false }: { post: Post; nicheBorder?: boolean }) {
   const router = useRouter();
@@ -127,42 +131,51 @@ export function CardTile({ post, nicheBorder = false }: { post: Post; nicheBorde
   const savePost = useSavePost();
   const locked = !hasAccess(state, post);
   const title = tileTitle(post);
-  const height = Math.round(tileHeight(post) * 0.86);
+  const author = usersById[post.authorId];
+  const text = post.kind === 'text';
+  const height = Math.round(tileHeight(post) * 0.86) + 60;
+  const ink = text ? niche.ink : '#FFFFFF';
   return (
     <View style={[styles.card, { shadowColor: niche.ink }, nicheBorder && { borderWidth: 2, borderColor: niche.second }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${niche.label} post: ${title}`}
         onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
-        style={({ pressed }) => [styles.cardClip, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-        {post.kind === 'text' ? (
-          <View style={[styles.textTile, { height, backgroundColor: niche.field }]}>
-            <Text style={[styles.textTileText, { color: niche.ink }]} numberOfLines={5}>{post.caption}</Text>
-          </View>
+        style={({ pressed }) => [styles.cardClip, { height, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+        {text ? (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: niche.field }]} />
         ) : (
-          <MediaPlaceholder post={post} height={height} radius={0} showLabel={false} />
+          <>
+            <MediaPlaceholder post={post} height={height} radius={0} showLabel={false} />
+            <Scrim from={0.3} strength={0.78} id={`card-${post.id}`} />
+          </>
         )}
         {locked ? (
-          <View style={[styles.lockVeil, { height, bottom: undefined }]}>
+          <View style={styles.lockVeil}>
             <View style={styles.lockPill}>
               <LockIcon size={12} color="#FFFFFF" />
               <Text style={styles.lockText}>Members</Text>
             </View>
           </View>
         ) : null}
-        <View style={styles.cardText}>
-          <Text style={[styles.cardTitle, { color: niche.ink }]} numberOfLines={2}>{title}</Text>
-          <Text style={[styles.user, { color: colors.textMuted }]} numberOfLines={1}>{usersById[post.authorId]?.username}</Text>
+        <View style={styles.cardWords}>
+          <Text style={[text ? styles.cardQuote : styles.cardTitle, { color: ink }, !text && styles.onPhoto]} numberOfLines={text ? 5 : 3}>
+            {text ? `“${post.caption}”` : title}
+          </Text>
+          <View style={styles.cardBy}>
+            <Avatar user={author} size={20} />
+            <Text style={[styles.cardUser, { color: ink }, !text && styles.onPhoto]} numberOfLines={1}>{author?.username}</Text>
+          </View>
         </View>
       </Pressable>
-      {post.kind !== 'text' ? (
+      {!text ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={saved ? 'Saved' : 'Save'}
           accessibilityState={{ selected: saved }}
           onPress={() => savePost(post.id)}
           hitSlop={4}
-          style={[styles.save, { backgroundColor: saved ? niche.ink : 'rgba(255,255,255,0.94)', top: height - 46, right: 8 }]}>
+          style={[styles.save, { backgroundColor: saved ? niche.ink : 'rgba(255,255,255,0.94)', top: 8, right: 8 }]}>
           <BookmarkIcon size={17} filled={saved} color={saved ? '#FFFFFF' : niche.ink} />
         </Pressable>
       ) : null}
@@ -174,8 +187,12 @@ const styles = StyleSheet.create({
   cardRow: { paddingHorizontal: 14, gap: 12 },
   card: { borderRadius: 20, backgroundColor: colors.card, ...CARD_SHADOW, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 8 } },
   cardClip: { borderRadius: 20, overflow: 'hidden' },
-  cardText: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 12 },
-  cardTitle: { fontFamily: fonts.display, fontSize: 19, lineHeight: 21 },
+  cardWords: { position: 'absolute', left: 12, right: 12, bottom: 11, gap: 6 },
+  cardTitle: { fontFamily: fonts.display, fontSize: 21, lineHeight: 22 },
+  cardQuote: { fontFamily: fonts.displayItalic, fontSize: 19, lineHeight: 22 },
+  cardBy: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  cardUser: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
+  onPhoto: { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
   row: { flexDirection: 'row', gap: 10, paddingHorizontal: 12, paddingTop: 12, alignItems: 'flex-start' },
   col: { flex: 1, minWidth: 0, gap: 14 },
   tile: { position: 'relative' },
