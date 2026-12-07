@@ -18,7 +18,7 @@ import { SEED_USERS } from '@/lib/seed';
 import { useTabReselect } from '@/lib/tab-events';
 import { TAB_BAR_SPACE } from '@/components/tab-bar';
 import { inFeeds, useAppGround, useNiches, useStore } from '@/lib/store';
-import { floodSurface, fonts, groundSurface, NICHE_ORDER, TOUCH, type NicheId } from '@/lib/theme';
+import { CARD_SHADOW, colors, floodSurface, fonts, groundSurface, NICHE_ORDER, TOUCH, type NicheId } from '@/lib/theme';
 import { matchesTopic, postText, TOPICS } from '@/lib/topics';
 
 /**
@@ -120,7 +120,7 @@ export default function DiscoverNicheScreen() {
         <View style={{ marginTop: 22 }}>
           {niche ? <SectionTitle>{heading}</SectionTitle> : null}
           {shown.length ? (
-            <FeedGrid posts={shown} nicheBorders={all} />
+            <FeedGrid posts={shown} nicheBorders={all} cards />
           ) : (
             <Text style={[styles.none, { color: surface.muted }]}>{q ? `Nothing matches “${text.trim()}” here.` : 'Nothing here this week yet.'}</Text>
           )}
@@ -131,15 +131,15 @@ export default function DiscoverNicheScreen() {
             <SectionTitle>
               People to follow in <Text style={{ fontFamily: fonts.displayItalic }}>{niche.label}</Text>
             </SectionTitle>
-            <View style={[styles.rows, { borderBottomColor: surface.line }]}>
-              {people.map((u) => (
-                <PersonRow key={u.id} user={u} subtitle={u.bio ?? u.username} />
+            <View style={[styles.peopleCard, { shadowColor: niche.ink }]}>
+              {people.map((u, i) => (
+                <PersonRow key={u.id} user={u} subtitle={u.bio ?? u.username} first={i === 0} />
               ))}
             </View>
           </View>
         ) : null}
 
-        <EndNote title={niche ? `That’s this week’s ${niche.label} favorites.` : 'That’s this week’s favorites.'} body="New picks every Monday.">
+        <EndNote card={{ shadow: niche?.ink ?? '#1F1A14' }} title={niche ? `That’s this week’s ${niche.label} favorites.` : 'That’s this week’s favorites.'} body="New picks every Monday.">
           {niche ? (
             <Pressable
               accessibilityRole="link"
@@ -147,8 +147,8 @@ export default function DiscoverNicheScreen() {
                 actions.setNiche(niche.id);
                 router.navigate('/');
               }}
-              style={styles.feedLink}>
-              <Text style={[styles.feedLinkText, { color: surface.text }]}>Open the {niche.label} feed →</Text>
+              style={({ pressed }) => [styles.feedLink, { backgroundColor: niche.ink, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+              <Text style={styles.feedLinkText}>Open the {niche.label} feed →</Text>
             </Pressable>
           ) : null}
         </EndNote>
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   head: { paddingHorizontal: 20, paddingTop: 6, gap: 4 },
   none: { fontSize: 15, lineHeight: 21, paddingHorizontal: 20, paddingTop: 14 },
-  rows: { marginHorizontal: 20, marginTop: 8, borderBottomWidth: 1 },
-  feedLink: { minHeight: TOUCH, justifyContent: 'center', alignSelf: 'flex-start' },
-  feedLinkText: { fontSize: 15, fontWeight: '700' },
+  peopleCard: { marginHorizontal: 14, marginTop: 12, paddingHorizontal: 16, paddingVertical: 4, borderRadius: 24, backgroundColor: colors.card, ...CARD_SHADOW, shadowOpacity: 0.14 },
+  feedLink: { minHeight: TOUCH, justifyContent: 'center', alignSelf: 'center', marginTop: 12, paddingHorizontal: 18, borderRadius: 12 },
+  feedLinkText: { fontSize: 14, fontWeight: '600', color: '#FFFFFF' },
 });

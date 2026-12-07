@@ -5,7 +5,9 @@ import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withT
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EndNote, Eyebrow, NicheCard, PersonRow, RailTile, SearchBar, SectionTitle, ShopTile } from '@/components/discover-parts';
+import { CreatorCard, EndNote, Eyebrow, NicheBand, SearchBar, SectionTitle, ShopCard } from '@/components/discover-parts';
+import { FeedGrid } from '@/components/feed-grid';
+import { UnderlineTabs } from '@/components/underline-tabs';
 import { SearchResults, SearchSuggestions } from '@/components/discover-search';
 import { usePullRefresh } from '@/components/pull-refresh';
 import { DropInSearch, useDropInSearch } from '@/components/drop-in-search';
@@ -18,7 +20,7 @@ import { postPhoto } from '@/lib/demo-photos';
 import { SEED_USERS } from '@/lib/seed';
 import { useTabReselect } from '@/lib/tab-events';
 import { inFeeds, postStats, useAppGround, useNiches, useStore } from '@/lib/store';
-import { groundSurface, NICHE_ORDER, TOUCH } from '@/lib/theme';
+import { CARD_SHADOW, colors, groundSurface, NICHE_ORDER, TOUCH, type NicheId } from '@/lib/theme';
 
 type Mode = 'browse' | 'typing' | 'results';
 
@@ -67,7 +69,9 @@ export default function DiscoverScreen() {
     .filter((l) => l.sellerId !== state.me?.id && l.stock !== 0)
     .sort((a, b) => b.sold - a.sold)
     .slice(0, 4);
-  const shopW = Math.floor((Math.min(width, 520) - 40 - 12) / 2);
+  // This week's favorites can be narrowed to one niche with quiet tabs.
+  const [favTab, setFavTab] = useState<'all' | NicheId>('all');
+  const favShown = favorites.posts.filter((p) => favTab === 'all' || p.niche === favTab).slice(0, 6);
 
   const runSearch = (raw: string) => {
     const q = normalize(raw);
@@ -172,13 +176,14 @@ export default function DiscoverScreen() {
 
           {searching ? null : (
             <>
+              {/* Option B (founder, Dec 7 2026; canvas page "Discover · new look"): niche bands, then every section on cream cards like Home. */}
               <View style={styles.block}>
                 <SectionTitle>Explore by niche</SectionTitle>
-                <View style={styles.nicheGrid}>
+                <View style={styles.bands}>
                   {NICHE_ORDER.map((id) => {
                     const n = niches[id];
                     return (
-                      <NicheCard
+                      <NicheBand
                         key={id}
                         niche={n}
                         posts={byNiche[id]}
@@ -191,7 +196,7 @@ export default function DiscoverScreen() {
               </View>
 
               {favorites.posts.length ? (
-                <View style={styles.block}>
+                <View style={styles.blockTight}>
                   <SectionTitle
                     right={
                       <Pressable accessibilityRole="button" accessibilityLabel="See all of this week’s favorites" onPress={() => router.push({ pathname: '/discover/[niche]', params: { niche: 'all' } })} style={styles.seeAll}>
@@ -200,37 +205,41 @@ export default function DiscoverScreen() {
                     }>
                     {favorites.lately ? 'Favorites lately' : 'This week’s favorites'}
                   </SectionTitle>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
-                    {favorites.posts.slice(0, 10).map((p) => (
-                      <RailTile key={p.id} post={p} />
-                    ))}
-                  </ScrollView>
+                  <View style={{ marginTop: 8 }}>
+                    <UnderlineTabs
+                      label="Favorites by niche"
+                      value={favTab}
+                      onChange={(k) => setFavTab(k as 'all' | NicheId)}
+                      items={[{ key: 'all', label: 'All' }, ...NICHE_ORDER.filter((id) => niches[id].open).map((id) => ({ key: id, label: niches[id].label, color: niches[id].second }))]}
+                    />
+                  </View>
+                  {favShown.length ? <FeedGrid posts={favShown} nicheBorders cards /> : <Text style={[styles.none, { color: ground.muted }]}>Nothing here this week yet.</Text>}
                 </View>
               ) : null}
 
               {creators.length ? (
                 <View style={styles.block}>
                   <SectionTitle>Creators to know</SectionTitle>
-                  <View style={[styles.rows, { borderBottomColor: ground.line }]}>
-                    {creators.map(({ user, thumb }) => (
-                      <PersonRow key={user.id} user={user} subtitle={user.membership?.tagline ?? user.bio} serifSubtitle thumb={thumb} />
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cardRail}>
+                    {creators.map(({ user }) => (
+                      <CreatorCard key={user.id} user={user} />
                     ))}
-                  </View>
+                  </ScrollView>
                 </View>
               ) : null}
 
               {shopPicks.length ? (
-                <View style={styles.block}>
+                <View style={styles.blockTight}>
                   <SectionTitle>From the shops</SectionTitle>
-                  <View style={styles.shopGrid}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cardRail}>
                     {shopPicks.map((l) => (
-                      <ShopTile key={l.id} listing={l} width={shopW} />
+                      <ShopCard key={l.id} listing={l} />
                     ))}
-                  </View>
+                  </ScrollView>
                 </View>
               ) : null}
 
-              <EndNote title="That’s this week’s favorites." body="New picks every Monday. Search for anything else." />
+              <EndNote card={{ shadow: '#1F1A14' }} title="That’s this week’s favorites." body="New picks every Monday. Search for anything else." />
 
               <View style={[styles.request, { borderColor: ground.line }]}>
                 <Text style={[styles.requestTitle, { color: ground.text }]}>Missing a niche?</Text>
@@ -299,13 +308,13 @@ const styles = StyleSheet.create({
   cancel: { minHeight: TOUCH, paddingHorizontal: 8, justifyContent: 'center', marginRight: -8 },
   cancelText: { fontSize: 16, fontWeight: '600' },
   block: { marginTop: 30 },
-  nicheGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, columnGap: 12, paddingHorizontal: 20, paddingTop: 12 },
-  rail: { gap: 12, paddingHorizontal: 20, paddingTop: 12 },
+  blockTight: { marginTop: 18 },
+  bands: { paddingTop: 12 },
+  cardRail: { gap: 12, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 18 },
+  none: { fontSize: 15, lineHeight: 21, paddingHorizontal: 20, paddingTop: 14 },
   seeAll: { minHeight: TOUCH, justifyContent: 'center' },
   seeAllText: { fontSize: 14, fontWeight: '700' },
-  rows: { marginHorizontal: 20, marginTop: 8, borderBottomWidth: 1 },
-  shopGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, columnGap: 12, paddingHorizontal: 20, paddingTop: 12 },
-  request: { margin: 20, marginTop: 28, padding: 18, borderRadius: 20, borderWidth: 1, backgroundColor: '#FFFFFF', gap: 12 },
+  request: { margin: 14, marginTop: 24, padding: 18, borderRadius: 24, borderWidth: 1, backgroundColor: colors.card, gap: 12, ...CARD_SHADOW, shadowColor: '#1F1A14', shadowOpacity: 0.12 },
   requestTitle: { fontSize: 17, fontWeight: '700' },
   requestBody: { fontSize: 14, lineHeight: 20 },
   input: { minHeight: TOUCH + 4, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 16, backgroundColor: '#FFFFFF' },

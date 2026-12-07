@@ -8,7 +8,7 @@ import { useSavePost } from '@/components/save';
 import { MediaPlaceholder } from '@/components/primitives';
 import { useSurface } from '@/components/surface';
 import { hasAccess, useNiches, useStore } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { CARD_SHADOW, colors, fonts } from '@/lib/theme';
 import type { Post, PreviewShape } from '@/lib/types';
 
 // Varied tile heights give the Pinterest-style rhythm. Stable per post.
@@ -33,8 +33,9 @@ export function tileTitle(post: Post): string {
 /**
  * Two-column grid. Tapping a tile opens the normal post view.
  * `nicheBorders` outlines each tile in its niche's color, for grids that mix niches.
+ * `cards` sets each tile on a cream card like Home's posts (new look on Discover, founder Dec 7 2026).
  */
-export function FeedGrid({ posts, nicheBorders = false }: { posts: Post[]; nicheBorders?: boolean }) {
+export function FeedGrid({ posts, nicheBorders = false, cards = false }: { posts: Post[]; nicheBorders?: boolean; cards?: boolean }) {
   // Fill whichever column is shorter, so columns stay balanced.
   const cols: Post[][] = [[], []];
   const heights = [0, 0];
@@ -44,11 +45,11 @@ export function FeedGrid({ posts, nicheBorders = false }: { posts: Post[]; niche
     heights[i] += tileHeight(p) + 60;
   }
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, cards && styles.cardRow]}>
       {cols.map((col, i) => (
         <View key={i} style={styles.col}>
           {col.map((p) => (
-            <GridTile key={p.id} post={p} nicheBorder={nicheBorders} />
+            cards ? <CardTile key={p.id} post={p} nicheBorder={nicheBorders} /> : <GridTile key={p.id} post={p} nicheBorder={nicheBorders} />
           ))}
         </View>
       ))}
@@ -113,7 +114,68 @@ export function GridTile({ post, nicheBorder = false, interactive = true }: { po
   );
 }
 
+/**
+ * A grid tile on a cream card, like a small Home post: the photo across the top
+ * with Save on it, then a serif title and the poster. On grids that mix niches
+ * the card keeps a thin border in its niche's second color.
+ */
+export function CardTile({ post, nicheBorder = false }: { post: Post; nicheBorder?: boolean }) {
+  const router = useRouter();
+  const { state, usersById } = useStore();
+  const niche = useNiches()[post.niche];
+  const saved = !!state.saves[post.id];
+  const savePost = useSavePost();
+  const locked = !hasAccess(state, post);
+  const title = tileTitle(post);
+  const height = Math.round(tileHeight(post) * 0.86);
+  return (
+    <View style={[styles.card, { shadowColor: niche.ink }, nicheBorder && { borderWidth: 2, borderColor: niche.second }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${niche.label} post: ${title}`}
+        onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
+        style={({ pressed }) => [styles.cardClip, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+        {post.kind === 'text' ? (
+          <View style={[styles.textTile, { height, backgroundColor: niche.field }]}>
+            <Text style={[styles.textTileText, { color: niche.ink }]} numberOfLines={5}>{post.caption}</Text>
+          </View>
+        ) : (
+          <MediaPlaceholder post={post} height={height} radius={0} showLabel={false} />
+        )}
+        {locked ? (
+          <View style={[styles.lockVeil, { height, bottom: undefined }]}>
+            <View style={styles.lockPill}>
+              <LockIcon size={12} color="#FFFFFF" />
+              <Text style={styles.lockText}>Members</Text>
+            </View>
+          </View>
+        ) : null}
+        <View style={styles.cardText}>
+          <Text style={[styles.cardTitle, { color: niche.ink }]} numberOfLines={2}>{title}</Text>
+          <Text style={[styles.user, { color: colors.textMuted }]} numberOfLines={1}>{usersById[post.authorId]?.username}</Text>
+        </View>
+      </Pressable>
+      {post.kind !== 'text' ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={saved ? 'Saved' : 'Save'}
+          accessibilityState={{ selected: saved }}
+          onPress={() => savePost(post.id)}
+          hitSlop={4}
+          style={[styles.save, { backgroundColor: saved ? niche.ink : 'rgba(255,255,255,0.94)', top: height - 46, right: 8 }]}>
+          <BookmarkIcon size={17} filled={saved} color={saved ? '#FFFFFF' : niche.ink} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  cardRow: { paddingHorizontal: 14, gap: 12 },
+  card: { borderRadius: 20, backgroundColor: colors.card, ...CARD_SHADOW, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 8 } },
+  cardClip: { borderRadius: 20, overflow: 'hidden' },
+  cardText: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 12 },
+  cardTitle: { fontFamily: fonts.display, fontSize: 19, lineHeight: 21 },
   row: { flexDirection: 'row', gap: 10, paddingHorizontal: 12, paddingTop: 12, alignItems: 'flex-start' },
   col: { flex: 1, minWidth: 0, gap: 14 },
   tile: { position: 'relative' },

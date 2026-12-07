@@ -5,13 +5,14 @@ import { Platform, Pressable, StyleSheet, TextInput, View, useWindowDimensions, 
 
 import { Badges } from '@/components/creator';
 import { ChevronLeftIcon, SearchIcon } from '@/components/icons';
+import { NicheName, nicheNameWidth } from '@/components/niche-name';
 import { Avatar } from '@/components/primitives';
 import { useSurface } from '@/components/surface';
 import { Text } from '@/components/text';
 import { listingPhoto, postPhoto } from '@/lib/demo-photos';
 import { formatPrice, type Listing } from '@/lib/shop';
-import { useNiches, useStore } from '@/lib/store';
-import { BODY_FONTS, fonts, TOUCH, type Niche } from '@/lib/theme';
+import { inFeeds, postStats, useNiches, useStore } from '@/lib/store';
+import { BODY_FONTS, CARD_SHADOW, colors, fonts, NICHE_ORDER, TOUCH, type Niche, type NicheId } from '@/lib/theme';
 import { TOPICS } from '@/lib/topics';
 import type { Post, User } from '@/lib/types';
 
@@ -86,8 +87,17 @@ export function Eyebrow({ children, style }: { children: React.ReactNode; style?
 }
 
 /** The italic line where a Discover list ends. */
-export function EndNote({ title, body, children }: { title: string; body?: string; children?: React.ReactNode }) {
+export function EndNote({ title, body, children, card }: { title: string; body?: string; children?: React.ReactNode; /** On a cream card like Home's posts (new look). */ card?: { shadow: string } }) {
   const surface = useSurface();
+  if (card) {
+    return (
+      <View style={[styles.endCard, { shadowColor: card.shadow }]}>
+        <Text style={[styles.endTitle, styles.center, { color: colors.text }]}>{title}</Text>
+        {body ? <Text style={[styles.endBody, styles.center, { color: colors.textMuted }]}>{body}</Text> : null}
+        {children}
+      </View>
+    );
+  }
   return (
     <View style={[styles.end, { borderTopColor: surface.line }]}>
       <Text style={[styles.endTitle, { color: surface.text }]}>{title}</Text>
@@ -194,14 +204,14 @@ export function ShopTile({ listing, width }: { listing: Listing; width: number }
 }
 
 /** A person with a Follow button. Neutral colors on the app background; ink on a niche flood. */
-export function PersonRow({ user, subtitle, serifSubtitle, thumb, onPress }: { user: User; subtitle?: string; serifSubtitle?: boolean; thumb?: Post; onPress?: () => void }) {
+export function PersonRow({ user, subtitle, serifSubtitle, thumb, onPress, first }: { user: User; subtitle?: string; serifSubtitle?: boolean; thumb?: Post; onPress?: () => void; /** First row in a card: no line above it. */ first?: boolean }) {
   const router = useRouter();
   const surface = useSurface();
   const { state, actions } = useStore();
   const following = !!state.following[user.id];
   const photo = thumb ? postPhoto(thumb) : undefined;
   return (
-    <View style={[styles.person, { borderTopColor: surface.line }]}>
+    <View style={[styles.person, { borderTopColor: surface.line }, first && { borderTopWidth: 0 }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`View ${user.displayName}’s profile`}
@@ -238,7 +248,171 @@ export function PersonRow({ user, subtitle, serifSubtitle, thumb, onPress }: { u
   );
 }
 
+/**
+ * Explore by niche, new look (founder picked option B, Dec 7 2026; canvas page
+ * "Discover · new look"): each niche is a wide band in its own screen color,
+ * like a slice of its Home, with the script name, its first topic and a peek of
+ * three photos. Tap to open the niche's page; Gym asks to be notified.
+ */
+export function NicheBand({ niche, posts, onPress, notified }: { niche: Niche; posts: Post[]; onPress: () => void; notified?: boolean }) {
+  const photos = posts.map((p) => postPhoto(p)).filter(Boolean).slice(0, 3);
+  const open = niche.open;
+  const size = Math.min(40, Math.floor(210 / nicheNameWidth(niche.label)));
+  const white = niche.mid.toUpperCase() === '#FFFFFF';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={open ? `Explore ${niche.label}` : `${niche.label}, opening soon. ${notified ? 'You’ll be notified.' : 'Tap to get notified.'}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.band, { backgroundColor: niche.mid, shadowColor: niche.ink }, white && { borderWidth: 1, borderColor: `${niche.ink}1F` }, { transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
+      <View style={styles.bandTop}>
+        <NicheName name={niche.label} size={size} color={niche.onFlood} />
+        {open ? (
+          <View style={styles.bandMore}>
+            <Text style={[styles.bandMoreText, { color: niche.ink }]}>{TOPICS[niche.id][0]?.label ?? 'See'} & more</Text>
+            <View style={{ transform: [{ rotate: '180deg' }] }}>
+              <ChevronLeftIcon size={16} color={niche.ink} />
+            </View>
+          </View>
+        ) : null}
+      </View>
+      {open ? (
+        <View style={styles.bandPhotos}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={[styles.bandPhoto, { backgroundColor: niche.field }]}>
+              {photos[i] ? <Image source={photos[i]} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Text style={[styles.bandSoon, { color: niche.ink }]}>{notified ? 'Opening soon · we’ll let you know' : 'Opening soon · tap to get notified'}</Text>
+      )}
+    </Pressable>
+  );
+}
+
+/** The niche a creator posts in most. */
+function mainNiche(posts: Post[]): NicheId {
+  const count: Partial<Record<NicheId, number>> = {};
+  for (const p of posts) count[p.niche] = (count[p.niche] ?? 0) + 1;
+  return NICHE_ORDER.reduce((best, id) => ((count[id] ?? 0) > (count[best] ?? 0) ? id : best), NICHE_ORDER[0]);
+}
+
+/**
+ * Creators to know, new look: a cream card with three of their most-saved
+ * photos across the top, their picture, name, niche, their line in the serif,
+ * and Follow in their niche's dark color. Outlined in that niche's color, since
+ * Discover mixes niches.
+ */
+export function CreatorCard({ user }: { user: User }) {
+  const router = useRouter();
+  const { state, actions } = useStore();
+  const niches = useNiches();
+  const posts = state.posts.filter((p) => p.authorId === user.id && inFeeds(state, p) && p.kind !== 'text');
+  const niche = niches[mainNiche(posts)];
+  const photos = posts
+    .filter((p) => postPhoto(p))
+    .sort((a, b) => postStats(state, b).saves - postStats(state, a).saves)
+    .slice(0, 3)
+    .map((p) => postPhoto(p));
+  const following = !!state.following[user.id];
+  const line = user.membership?.tagline ?? user.bio;
+  return (
+    <View style={[styles.creator, { shadowColor: niche.ink, borderColor: niche.second }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`View ${user.displayName}’s profile`} onPress={() => router.push({ pathname: '/user/[id]', params: { id: user.id } })}>
+        {/* As many photos as they have (up to three) share the strip, so there are no empty slots. */}
+        <View style={[styles.creatorStrip, { backgroundColor: niche.field }]}>
+          {photos.map((src, i) => (
+            <View key={i} style={styles.creatorPhoto}>
+              <Image source={src} contentFit="cover" style={StyleSheet.absoluteFill} />
+            </View>
+          ))}
+        </View>
+        <View style={styles.creatorBody}>
+          <View style={styles.creatorAvatar}>
+            <Avatar user={user} size={46} />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text style={[styles.creatorName, { color: colors.text }]} numberOfLines={1}>{user.displayName}</Text>
+            <Badges user={user} size={14} />
+          </View>
+          <Text style={[styles.creatorMeta, { color: colors.textMuted }]} numberOfLines={1}>{user.username} · {niche.label}</Text>
+          {line ? <Text style={[styles.creatorLine, { color: colors.text }]} numberOfLines={2}>“{line}”</Text> : null}
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: following }}
+        accessibilityLabel={following ? `Following ${user.username}` : `Follow ${user.username}`}
+        onPress={() => actions.toggleFollow(user.id)}
+        style={({ pressed }) => [styles.creatorFollow, following ? { borderWidth: 1.5, borderColor: niche.ink } : { backgroundColor: niche.ink }, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+        <Text style={[styles.creatorFollowText, { color: following ? niche.ink : '#FFFFFF' }]}>{following ? 'Following' : 'Follow'}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** From the shops, new look: a cream card with the photo, a Digital / Ships tag, serif title, seller and price. */
+export function ShopCard({ listing }: { listing: Listing }) {
+  const router = useRouter();
+  const { usersById } = useStore();
+  const niche = useNiches()[listing.niche];
+  const photo = listingPhoto(listing);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${listing.title}, ${formatPrice(listing.priceCents)}, from ${usersById[listing.sellerId]?.username ?? 'a seller'}`}
+      onPress={() => router.push({ pathname: '/shop/[id]', params: { id: listing.id } })}
+      style={({ pressed }) => [styles.shopCard, { shadowColor: niche.ink, borderColor: niche.second }, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+      <View style={styles.shopClip}>
+        <View style={[styles.shopPhoto, { backgroundColor: listing.mediaColor }]}>
+          {photo ? <Image source={photo} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+          <View style={styles.shopTag}>
+            <Text style={[styles.shopTagText, { color: niche.ink }]}>{listing.format === 'digital' ? 'Digital download' : 'Ships to you'}</Text>
+          </View>
+        </View>
+        <View style={styles.shopText}>
+          <Text style={[styles.shopTitle, { color: niche.ink }]} numberOfLines={2}>{listing.title}</Text>
+          <View style={styles.shopFoot}>
+            <Text style={[styles.shopSeller, { color: colors.textMuted }]} numberOfLines={1}>{usersById[listing.sellerId]?.username}</Text>
+            <Text style={[styles.shopPrice, { color: niche.ink }]}>{formatPrice(listing.priceCents)}</Text>
+          </View>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  band: { marginHorizontal: 14, marginBottom: 12, borderRadius: 24, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, ...CARD_SHADOW, shadowOpacity: 0.14 },
+  bandTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  bandMore: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  bandMoreText: { fontSize: 13, fontWeight: '700' },
+  bandPhotos: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  bandPhoto: { flex: 1, height: 84, borderRadius: 12, overflow: 'hidden' },
+  bandSoon: { fontSize: 13, fontWeight: '700', marginTop: 8 },
+  creator: { width: 232, borderRadius: 22, borderWidth: 2, backgroundColor: colors.card, overflow: 'visible', ...CARD_SHADOW, shadowOpacity: 0.14 },
+  creatorStrip: { flexDirection: 'row', gap: 2, height: 96, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' },
+  creatorPhoto: { flex: 1 },
+  creatorBody: { paddingHorizontal: 14, marginTop: -24 },
+  creatorAvatar: { alignSelf: 'flex-start', borderRadius: 26, borderWidth: 3, borderColor: colors.card, marginBottom: 6 },
+  creatorName: { fontFamily: fonts.display, fontSize: 22, lineHeight: 24, flexShrink: 1 },
+  creatorMeta: { fontSize: 12, marginTop: 2 },
+  creatorLine: { fontFamily: fonts.displayItalic, fontSize: 16, lineHeight: 19, marginTop: 6 },
+  creatorFollow: { margin: 14, marginTop: 12, minHeight: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  creatorFollowText: { fontSize: 14, fontWeight: '600' },
+  shopCard: { width: 168, borderRadius: 20, borderWidth: 2, backgroundColor: colors.card, ...CARD_SHADOW, shadowOpacity: 0.14 },
+  shopClip: { borderRadius: 18, overflow: 'hidden' },
+  shopPhoto: { height: 150 },
+  shopTag: { position: 'absolute', left: 8, top: 8, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.94)' },
+  shopTagText: { fontSize: 11, fontWeight: '700' },
+  shopText: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 12 },
+  shopTitle: { fontFamily: fonts.display, fontSize: 18, lineHeight: 20 },
+  shopFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 6, marginTop: 6 },
+  shopSeller: { fontSize: 12, flexShrink: 1 },
+  shopPrice: { fontSize: 15, fontWeight: '700' },
+  endCard: { marginHorizontal: 14, marginTop: 30, paddingVertical: 22, paddingHorizontal: 18, borderRadius: 24, backgroundColor: colors.card, gap: 4, alignItems: 'center', ...CARD_SHADOW, shadowOpacity: 0.12 },
+  center: { textAlign: 'center' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 54, borderRadius: 27, paddingLeft: 18, paddingRight: 12, backgroundColor: '#FFFFFF' },
   searchCompact: { height: 50, borderRadius: 25, paddingLeft: 16 },
   searchShadow: { shadowColor: '#1F1A14', shadowOpacity: 0.08, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 3 },
