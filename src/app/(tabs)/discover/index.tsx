@@ -5,7 +5,7 @@ import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withT
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CreatorCard, EndNote, Eyebrow, NicheBand, SearchBar, SectionTitle, ShopCard } from '@/components/discover-parts';
+import { CreatorCard, Eyebrow, NicheBand, SearchBar, SectionTitle, ShopCard } from '@/components/discover-parts';
 import { FeedGrid } from '@/components/feed-grid';
 import { UnderlineTabs } from '@/components/underline-tabs';
 import { SearchResults, SearchSuggestions } from '@/components/discover-search';
@@ -239,7 +239,6 @@ export default function DiscoverScreen() {
                 </View>
               ) : null}
 
-              <EndNote card={{ shadow: '#1F1A14' }} title="That’s this week’s favorites." body="New picks every Monday. Search for anything else." />
 
               <View style={[styles.request, { borderColor: ground.line }]}>
                 <Text style={[styles.requestTitle, { color: ground.text }]}>Missing a niche?</Text>

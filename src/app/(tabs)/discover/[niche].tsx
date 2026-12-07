@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { usePullRefresh } from '@/components/pull-refresh';
 import { DropInSearch, useDropInSearch } from '@/components/drop-in-search';
-import { BackLink, EndNote, Eyebrow, PersonRow, SearchBar, SectionTitle } from '@/components/discover-parts';
+import { BackLink, Eyebrow, PersonRow, SearchBar, SectionTitle } from '@/components/discover-parts';
 import { FeedGrid } from '@/components/feed-grid';
 import { NicheName, nicheNameWidth } from '@/components/niche-name';
 import { Button, DisplayText } from '@/components/primitives';
@@ -139,8 +139,8 @@ export default function DiscoverNicheScreen() {
           </View>
         ) : null}
 
-        <EndNote card={{ shadow: niche?.ink ?? '#1F1A14' }} title={niche ? `That’s this week’s ${niche.label} favorites.` : 'That’s this week’s favorites.'} body="New picks every Monday.">
-          {niche ? (
+        {/* No closing line: the founder finds "That's this week's favorites" implied (Dec 7 2026). The way into the feed stays. */}
+        {niche ? (
             <Pressable
               accessibilityRole="link"
               onPress={() => {
@@ -151,7 +151,6 @@ export default function DiscoverNicheScreen() {
               <Text style={styles.feedLinkText}>Open the {niche.label} feed →</Text>
             </Pressable>
           ) : null}
-        </EndNote>
       </Animated.ScrollView>
       {pull.spinner}
       <DropInSearch
@@ -172,6 +171,6 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: 20, paddingTop: 6, gap: 4 },
   none: { fontSize: 15, lineHeight: 21, paddingHorizontal: 20, paddingTop: 14 },
   peopleCard: { marginHorizontal: 14, marginTop: 12, paddingHorizontal: 16, paddingVertical: 4, borderRadius: 24, backgroundColor: colors.card, ...CARD_SHADOW, shadowOpacity: 0.14 },
-  feedLink: { minHeight: TOUCH, justifyContent: 'center', alignSelf: 'center', marginTop: 12, paddingHorizontal: 18, borderRadius: 12 },
+  feedLink: { minHeight: TOUCH, justifyContent: 'center', alignSelf: 'center', marginTop: 28, paddingHorizontal: 18, borderRadius: 12 },
   feedLinkText: { fontSize: 14, fontWeight: '600', color: '#FFFFFF' },
 });
