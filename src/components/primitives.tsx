@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Text } from '@/components/text';
@@ -35,7 +36,10 @@ export function Avatar({ user, size = 34 }: { user: User | undefined; size?: num
 export function MediaPlaceholder({ post, height, radius = 0, showLabel = true }: { post: Post; height: number; radius?: number; showLabel?: boolean }) {
   const isVideo = post.kind === 'video';
   // Your own photo, or the bundled demo photo for seed posts.
-  const photo = postPhoto(post);
+  const found = postPhoto(post);
+  // If a saved photo can't be found, show the labeled color block instead of a blank square.
+  const [missing, setMissing] = useState<string | null>(null);
+  const photo = found && !(typeof found === 'object' && 'uri' in found && found.uri === missing) ? found : undefined;
   if (photo && !isVideo) {
     return (
       <Image
@@ -44,6 +48,7 @@ export function MediaPlaceholder({ post, height, radius = 0, showLabel = true }:
         accessible
         contentFit="cover"
         transition={150}
+        onError={() => typeof photo === 'object' && 'uri' in photo && setMissing(photo.uri ?? null)}
         style={{ height, borderRadius: radius, backgroundColor: post.mediaColor ?? '#E3E5E1' }}
       />
     );

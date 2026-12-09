@@ -12,6 +12,7 @@ import { seedPlans, type DishIdea, type Plan, type PlanItem, type Rsvp } from '.
 import { feeFor, seedListings, seedReviews, type CartItem, type Listing, type Order, type OrderStatus, type Review, type ListingDraft } from './shop';
 import { sampleBoards, seedBoards, type Board } from './boards';
 import { SEED_FOLLOWS, SEED_USERS, SEED_VERSION, seedComments, seedPosts, WEEK_MS } from './seed';
+import { relinkAll } from './photos';
 import { appGround, DEFAULT_APP_GROUND, NICHE_ORDER, resolveNiches, type NicheId } from './theme';
 import type { Comment, Membership, Post, PostDraft, PostKind, ReportReason, User } from './types';
 
@@ -194,7 +195,9 @@ function freshState(): Persisted {
 /** Bump when a new look changes the default niche colors. */
 const LOOK_VERSION = 2;
 
-function migrate(saved: Partial<Persisted>): Persisted {
+function migrate(raw: Partial<Persisted>): Persisted {
+  // Your photos' saved addresses follow the app if iPhone moved its folder (they went blank otherwise).
+  const saved = relinkAll(raw);
   const fresh = freshState();
   const merged: Persisted = { ...fresh, ...saved };
   if ((saved.seedVersion ?? 1) < SEED_VERSION) {

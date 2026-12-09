@@ -64,6 +64,37 @@ async function store(shrunk: Manipulated, onWeb: boolean): Promise<PickedPhoto> 
   }
 }
 
+/**
+ * Points a saved photo at the app's current folder. Photos are stored with
+ * their full address, and iPhone can move the app to a new folder when Expo Go
+ * (or later the app) updates; the old address then shows nothing, which left
+ * your own posts blank (founder, Dec 9 2026). The file itself moves with the
+ * app, so keeping its name and swapping in today's folder finds it again.
+ */
+export function relinkPhoto(uri: string): string {
+  if (Platform.OS === 'web' || !uri.startsWith('file://')) return uri;
+  const name = /\/photos\/([^/?#]+)$/.exec(uri)?.[1];
+  if (!name) return uri;
+  try {
+    const here = new File(new Directory(Paths.document, 'photos'), name).uri;
+    return here === uri ? uri : here;
+  } catch {
+    return uri;
+  }
+}
+
+/** Every saved-photo address anywhere in saved data, pointed at the current folder. */
+export function relinkAll<T>(value: T): T {
+  if (typeof value === 'string') return relinkPhoto(value) as T;
+  if (Array.isArray(value)) return value.map((v) => relinkAll(v)) as T;
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = relinkAll(v);
+    return out as T;
+  }
+  return value;
+}
+
 function newPhotoFile() {
   const dir = new Directory(Paths.document, 'photos');
   if (!dir.exists) dir.create({ intermediates: true });
